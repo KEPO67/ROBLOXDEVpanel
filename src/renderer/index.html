@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'" />
+  <title>Roblox Dev Panel</title>
+  <link rel="stylesheet" href="../../node_modules/@xterm/xterm/css/xterm.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Barre de titre -->
+  <header class="titlebar">
+    <div class="brand">
+      <div class="logo"><i data-icon="roblox" data-size="14"></i></div>
+      <span class="brand-name">Roblox Dev Panel</span>
+    </div>
+    <div class="crumb" id="crumb">
+      <span class="crumb-game" id="crumbGame">Aucun projet</span>
+      <button class="crumb-path" id="crumbPath" title="Ouvrir le dossier du projet"></button>
+    </div>
+    <div class="title-actions">
+      <button class="icon-btn" id="miniBtn" title="Mode mini (reste au-dessus de Studio)"><i data-icon="pip"></i></button>
+      <button class="icon-btn" id="settingsBtn" title="Réglages (Ctrl+,)"><i data-icon="settings"></i></button>
+    </div>
+  </header>
+
+  <div class="app">
+    <!-- Barre d'icônes -->
+    <nav class="rail" id="rail">
+      <button data-page="console" class="active" title="Console Claude"><i data-icon="terminal" data-size="18"></i></button>
+      <button data-page="roadmap" title="Roadmap et notes"><i data-icon="kanban" data-size="18"></i></button>
+      <button data-page="assets" title="Assets"><i data-icon="image" data-size="18"></i></button>
+      <button data-page="code" title="Code"><i data-icon="code" data-size="18"></i></button>
+      <button data-page="versions" title="Versions (sauvegardes)"><i data-icon="branch" data-size="18"></i></button>
+      <button data-page="history" title="Historique et favoris"><i data-icon="clock" data-size="18"></i></button>
+      <button data-page="stats" title="Statistiques du jeu"><i data-icon="chart" data-size="18"></i></button>
+    </nav>
+
+    <!-- Barre latérale -->
+    <aside class="sidebar">
+      <div class="side-actions">
+        <button class="btn primary grow" id="newGameBtn"><i data-icon="plus"></i>Nouveau projet</button>
+        <button class="btn square" id="importGameBtn" title="Importer un jeu Roblox"><i data-icon="download"></i></button>
+      </div>
+      <div class="search">
+        <i data-icon="search" data-size="14"></i>
+        <input id="gameSearch" placeholder="Rechercher un projet" />
+      </div>
+      <div class="side-label">Projets <span id="gameCount">0</span></div>
+      <div class="game-list" id="gameList"></div>
+      <div class="side-footer">
+        <button class="side-link" id="openGameFolder"><i data-icon="folder"></i>Dossier du projet</button>
+        <button class="side-link" id="openAssetsFolder"><i data-icon="image"></i>Assets</button>
+      </div>
+    </aside>
+
+    <!-- Zone principale -->
+    <main class="main">
+     <div class="page active" id="page-console">
+      <div class="tabbar">
+        <div class="conv-tabs" id="convTabs"></div>
+        <button class="icon-btn small" id="newTabBtn" title="Nouvelle conversation (Ctrl+T)"><i data-icon="plus"></i></button>
+        <button class="icon-btn small" id="teamBtn" title="Mode Équipe : plusieurs Claude avec des rôles"><i data-icon="users"></i></button>
+        <div class="spacer"></div>
+        <div class="segmented" id="viewSwitch">
+          <button data-view="terminal" class="active"><i data-icon="terminal" data-size="14"></i>Console</button>
+          <button data-view="rojo"><i data-icon="sync" data-size="14"></i>Rojo</button>
+          <button data-view="output"><i data-icon="list" data-size="14"></i>Sortie</button>
+        </div>
+        <button class="icon-btn" id="restartTerm" title="Redémarrer la conversation"><i data-icon="refresh"></i></button>
+        <button class="icon-btn" id="clearTerm" title="Effacer l'écran"><i data-icon="eraser"></i></button>
+      </div>
+
+      <div class="view active" id="view-terminal">
+        <div class="terms" id="terms"></div>
+        <div class="empty-state hidden" id="emptyState">
+          <div class="empty-icon"><i data-icon="roblox" data-size="28"></i></div>
+          <h2>Bienvenue</h2>
+          <p>Crée un nouveau projet ou importe un jeu Roblox pour lancer Claude.</p>
+          <div class="row center">
+            <button class="btn primary" id="emptyNew"><i data-icon="plus"></i>Nouveau projet</button>
+            <button class="btn" id="emptyImport"><i data-icon="download"></i>Importer un jeu</button>
+          </div>
+        </div>
+      </div>
+      <div class="view" id="view-rojo"><pre class="log" id="rojoLog">Rojo n'est pas lancé. Utilise « Lancer Rojo » dans la section Projet.</pre></div>
+      <div class="view" id="view-output"><pre class="log" id="toolLog">Les résultats de StyLua et Selene s'affichent ici.</pre></div>
+     </div>
+
+     <div class="page" id="page-roadmap">
+      <div class="page-head">
+        <div class="segmented" id="roadmapSwitch">
+          <button data-sub="board" class="active"><i data-icon="kanban" data-size="14"></i>Roadmap</button>
+          <button data-sub="notes"><i data-icon="file" data-size="14"></i>Notes</button>
+        </div>
+        <div class="spacer"></div>
+        <span class="muted small" id="roadmapHint">Claude met cette liste à jour tout seul.</span>
+      </div>
+      <div class="page-body" id="roadmapBody"></div>
+     </div>
+
+     <div class="page" id="page-assets">
+      <div class="page-head"><h2>Assets</h2><span class="muted small" id="assetsCount"></span><div class="spacer"></div>
+        <button class="btn ghost" id="assetsRefresh"><i data-icon="refresh"></i>Actualiser</button>
+        <button class="btn" id="assetsOpen"><i data-icon="folder"></i>Ouvrir le dossier</button></div>
+      <div class="page-body" id="assetsBody"></div>
+     </div>
+
+     <div class="page" id="page-code">
+      <div class="code-layout">
+        <div class="code-files"><div class="page-head"><h2>Scripts</h2><div class="spacer"></div><button class="icon-btn small" id="codeRefresh" title="Actualiser"><i data-icon="refresh"></i></button></div><div id="codeFiles"></div></div>
+        <div class="code-editor">
+          <div class="page-head"><span id="codeName" class="muted">Choisis un script</span><div class="spacer"></div>
+            <button class="btn ghost" id="codeVscode"><i data-icon="external"></i>VS Code</button>
+            <button class="btn primary" id="codeSave" disabled><i data-icon="save"></i>Enregistrer</button></div>
+          <div class="editor-wrap"><pre class="gutter" id="codeGutter"></pre><textarea id="codeText" spellcheck="false" disabled></textarea></div>
+        </div>
+      </div>
+     </div>
+
+     <div class="page" id="page-versions">
+      <div class="page-head"><h2>Versions</h2><div class="spacer"></div><span class="muted small" id="gitInfo"></span></div>
+      <div class="page-body narrow" id="versionsBody"></div>
+     </div>
+
+     <div class="page" id="page-history">
+      <div class="page-head">
+        <div class="segmented" id="historySwitch">
+          <button data-sub="history" class="active"><i data-icon="clock" data-size="14"></i>Historique</button>
+          <button data-sub="favorites"><i data-icon="star" data-size="14"></i>Favoris</button>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn ghost" id="historyAction"></button>
+      </div>
+      <div class="page-body narrow" id="historyBody"></div>
+     </div>
+
+     <div class="page" id="page-stats">
+      <div class="page-head"><h2>Statistiques</h2><div class="spacer"></div><button class="btn ghost" id="statsRefresh"><i data-icon="refresh"></i>Actualiser</button></div>
+      <div class="page-body" id="statsBody"></div>
+     </div>
+
+      <footer class="statusbar">
+        <button class="st sb-btn hidden" id="sbMiniExit" title="Quitter le mode mini"><i data-icon="pip" data-size="13"></i>Quitter le mode mini</button>
+        <span class="st" id="sbStudio"><span class="dot"></span>Studio</span>
+        <span class="st" id="sbBlender"><span class="dot"></span>Blender</span>
+        <span class="st" id="sbRojo"><span class="dot"></span>Rojo</span>
+        <div class="spacer"></div>
+        <button class="st sb-btn hidden" id="sbUpdate"></button>
+        <span class="st muted" id="sbModel">Claude</span>
+      </footer>
+    </main>
+
+    <!-- Inspecteur -->
+    <aside class="inspector" id="inspector">
+      <section class="sec">
+        <button class="sec-head"><i data-icon="roblox" data-size="14"></i>Roblox Studio<i data-icon="chevron" data-size="14"></i></button>
+        <div class="sec-body">
+          <div class="kv"><span>MCP</span><b id="studioMcp"><span class="dot"></span>vérification…</b></div>
+          <div class="kv"><span>Fenêtre</span><b id="studioWin"><span class="dot"></span>—</b></div>
+          <button class="btn primary full" id="openStudio"><i data-icon="play"></i>Ouvrir dans Studio</button>
+          <div class="grid3">
+            <button class="tile" data-quick="playtest"><i data-icon="play"></i>Playtest</button>
+            <button class="tile" data-quick="capture"><i data-icon="camera"></i>Capture</button>
+            <button class="tile" data-quick="console"><i data-icon="list"></i>Console</button>
+          </div>
+          <button class="btn ghost full" id="connectStudioMcp"><i data-icon="link"></i>Connecter le MCP</button>
+        </div>
+      </section>
+
+      <section class="sec">
+        <button class="sec-head"><i data-icon="blender" data-size="14"></i>Blender<i data-icon="chevron" data-size="14"></i></button>
+        <div class="sec-body">
+          <div class="kv"><span>MCP</span><b id="blenderMcp"><span class="dot"></span>vérification…</b></div>
+          <div class="kv"><span>Fenêtre</span><b id="blenderWin"><span class="dot"></span>—</b></div>
+          <div class="grid2">
+            <button class="btn" id="openBlender"><i data-icon="play"></i>Ouvrir</button>
+            <button class="btn ghost" id="connectBlenderMcp"><i data-icon="link"></i>Connecter</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <button class="sec-head"><i data-icon="wand" data-size="14"></i>Créer<i data-icon="chevron" data-size="14"></i></button>
+        <div class="sec-body">
+          <div class="create-grid" id="createGrid"></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <button class="sec-head"><i data-icon="sparkles" data-size="14"></i>Assistant<i data-icon="chevron" data-size="14"></i></button>
+        <div class="sec-body">
+          <div class="assist-list" id="assistList"></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <button class="sec-head"><i data-icon="code" data-size="14"></i>Projet<i data-icon="chevron" data-size="14"></i></button>
+        <div class="sec-body">
+          <div class="grid2">
+            <button class="btn" id="rojoToggle"><i data-icon="sync"></i><span>Lancer Rojo</span></button>
+            <button class="btn" id="formatBtn"><i data-icon="wand"></i>Formater</button>
+            <button class="btn" id="lintBtn"><i data-icon="shield"></i>Vérifier</button>
+            <button class="btn" data-quick="setup"><i data-icon="check"></i>Setup</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <button class="sec-head"><i data-icon="wrench" data-size="14"></i>Outils<i data-icon="chevron" data-size="14"></i></button>
+        <div class="sec-body">
+          <div class="tools" id="toolsList"></div>
+          <button class="btn ghost full" id="refreshTools"><i data-icon="refresh"></i>Actualiser</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Fenêtre modale -->
+  <div class="modal-back hidden" id="modalBack">
+    <div class="modal" id="modal">
+      <div class="modal-head"><h2 id="modalTitle"></h2><button class="icon-btn" id="modalClose"><i data-icon="x"></i></button></div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot" id="modalFoot"></div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="../../node_modules/@xterm/xterm/lib/xterm.js"></script>
+  <script src="../../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="icons.js"></script>
+  <script src="prompts.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
