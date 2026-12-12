@@ -486,10 +486,10 @@ function openBlender() {
 }
 
 async function windowsStatus() {
-  if (!IS_WIN) return { studio: false, blender: false };
+  if (!IS_WIN) return { studio: false, blender: false, figma: false };
   const r = await run("tasklist", ["/FO", "CSV", "/NH"], { timeout: 8000 });
   const out = r.out.toLowerCase();
-  return { studio: out.includes("robloxstudiobeta.exe"), blender: out.includes("blender.exe") };
+  return { studio: out.includes("robloxstudiobeta.exe"), blender: out.includes("blender.exe"), figma: out.includes("figma.exe") };
 }
 
 async function mcpStatus(cwd) {
@@ -499,9 +499,10 @@ async function mcpStatus(cwd) {
   const state = (re) => {
     const line = lines.find((l) => re.test(l));
     if (!line) return "absent";
-    return /✓|connected/i.test(line) && !/✗|failed|not connected/i.test(line) ? "connecté" : "erreur";
+    if (/needs auth|authenticat/i.test(line)) return "auth";
+    return /✓|✔|connected/i.test(line) && !/✗|failed|not connected/i.test(line) ? "connecté" : "erreur";
   };
-  return { claude: true, roblox: state(/roblox/i), blender: state(/blender/i), raw: r.out };
+  return { claude: true, roblox: state(/roblox/i), blender: state(/blender/i), figma: state(/^\s*figma\b/i), raw: r.out };
 }
 
 async function addMcp(which) {
@@ -515,6 +516,8 @@ async function addMcp(which) {
     }
   } else if (which === "blender") {
     args = ["mcp", "add", "--scope", "user", "blender", "--", "uvx", "blender-mcp"];
+  } else if (which === "figma") {
+    args = ["mcp", "add", "--scope", "user", "--transport", "http", "figma", "https://mcp.figma.com/mcp"];
   } else return { ok: false, msg: "MCP inconnu" };
   const r = await run("claude", args, { timeout: 30000 });
   return { ok: r.ok, msg: r.ok ? "Ajouté. Clique sur Redémarrer pour que Claude le charge." : r.err || r.out };

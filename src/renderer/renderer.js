@@ -416,6 +416,7 @@ async function selectGame(g, force) {
   if (state.rojoRunning) await api.rojo.stop();
   api.fs.watch(g.path);
   code.file = null;
+  await ensureClaudeMd();
   createTab();
   if (currentPage !== "console") loadPage(currentPage);
   if (state.settings.autoRojo && g.rojo) startRojo(true);
@@ -546,16 +547,21 @@ async function refreshStatus(withMcp) {
   mcpChecking = true;
   setKv("studioMcp", "vérification…");
   setKv("blenderMcp", "vérification…");
+  setKv("figmaMcp", "vérification…");
   const m = await api.status.mcp(state.game ? state.game.path : undefined);
   mcpChecking = false;
   const show = (id, v) => {
     if (!m.claude) return setKv(id, "Claude introuvable", "bad");
     if (v === "connecté") return setKv(id, "connecté", "good");
     if (v === "erreur") return setKv(id, "non connecté", "warn");
+    if (v === "auth") return setKv(id, "connexion à faire", "warn");
     setKv(id, "non installé", "bad");
   };
   show("studioMcp", m.roblox);
   show("blenderMcp", m.blender);
+  show("figmaMcp", m.figma);
+  $("loginFigma").classList.toggle("hidden", m.figma !== "auth");
+  $("connectFigmaMcp").classList.toggle("hidden", m.figma === "connecté" || m.figma === "auth");
 }
 setInterval(() => refreshStatus(false), 5000);
 
@@ -568,12 +574,14 @@ $("openBlender").addEventListener("click", async () => {
   toast(r.msg, r.ok ? "good" : "bad");
 });
 
+const MCP_INFO = {
+  roblox: ["Connecter Roblox Studio", "Ajoute le serveur MCP officiel de Roblox Studio à Claude. Dans Studio, active-le aussi : Assistant › Settings › MCP Servers."],
+  blender: ["Connecter Blender", "Ajoute Blender MCP à Claude (commande uvx blender-mcp). Il faut « uv » et l'add-on Blender MCP installé dans Blender (voir README)."],
+  figma: ["Connecter Figma", "Ajoute le serveur MCP officiel de Figma à Claude (gratuit, pas besoin de l'app Figma). Ensuite, clique sur « Se connecter à Figma » pour autoriser ton compte."],
+};
 function connectMcp(which) {
-  const info =
-    which === "roblox"
-      ? "Ajoute le serveur MCP officiel de Roblox Studio à Claude. Dans Studio, active-le aussi : Assistant › Settings › MCP Servers."
-      : "Ajoute Blender MCP à Claude (commande uvx blender-mcp). Il faut « uv » et l'add-on Blender MCP installé dans Blender (voir README).";
-  openModal(which === "roblox" ? "Connecter Roblox Studio" : "Connecter Blender", [el("p", { className: "hint", textContent: info })], [
+  const [title, info] = MCP_INFO[which];
+  openModal(title, [el("p", { className: "hint", textContent: info })], [
     el("button", { className: "btn ghost", textContent: "Annuler", onclick: closeModal }),
     el("button", {
       className: "btn primary",
@@ -589,6 +597,22 @@ function connectMcp(which) {
 }
 $("connectStudioMcp").addEventListener("click", () => connectMcp("roblox"));
 $("connectBlenderMcp").addEventListener("click", () => connectMcp("blender"));
+$("connectFigmaMcp").addEventListener("click", () => connectMcp("figma"));
+$("openFigma").addEventListener("click", () => api.open.url("https://www.figma.com/files"));
+$("loginFigma").addEventListener("click", () => {
+  if (!needGame()) return;
+  openModal(
+    "Se connecter à Figma",
+    [
+      el("p", { className: "hint", textContent: "Le menu des MCP va s'ouvrir dans la console Claude. Ensuite :" }),
+      el("div", { className: "about", html: "<p>1. Choisis <b>figma</b> avec les flèches, puis Entrée.</p><p>2. Choisis <b>Authenticate</b>, puis Entrée.</p><p>3. Dans le navigateur, clique sur <b>Allow access</b>.</p><p>4. Reviens ici et clique sur <b>Actualiser</b> dans Outils.</p>" }),
+    ],
+    [
+      el("button", { className: "btn ghost", textContent: "Annuler", onclick: closeModal }),
+      el("button", { className: "btn primary", textContent: "Ouvrir le menu", onclick: () => (closeModal(), sendToClaude("/mcp")) }),
+    ]
+  );
+});
 document.querySelectorAll("[data-quick]").forEach((b) =>
   b.addEventListener("click", () => needGame() && sendToClaude(window.QUICK[b.dataset.quick], true, b.textContent.trim()))
 );
@@ -672,7 +696,13 @@ function openCreator(c) {
   const update = () => (preview.textContent = c.build(values(), state.game));
   Object.values(inputs).forEach((i) => i.addEventListener("input", update));
   update();
-  const warn = c.tool.includes("Nano Banana") && !state.settings.hasGeminiKey ? el("p", { className: "hint warn", textContent: "Aucune clé Gemini : ajoute-la dans Réglages › Outils pour que Nano Banana 3 fonctionne." }) : null;
+  const warn = el("p", { className: "hint warn hidden", textContent: "Aucune clé Gemini : ajoute-la dans Réglages › Outils pour que Nano Banana 3 fonctionne." });
+  const updateWarn = () => {
+    const usesNano = c.usesNano ? c.usesNano(values()) : c.tool.includes("Nano Banana");
+    warn.classList.toggle("hidden", !(usesNano && !state.settings.hasGeminiKey));
+  };
+  Object.values(inputs).forEach((i) => i.addEventListener("input", updateWarn));
+  updateWarn();
   openModal(
     "Créer : " + c.label,
     [el("p", { className: "hint", textContent: "Outils utilisés : " + c.tool }), warn, ...fields, el("div", { className: "field" }, [el("label", { textContent: "Message envoyé à Claude" }), preview])],
@@ -1045,17 +1075,25 @@ function serializeRoadmap(cols) {
   return `# Roadmap\n\n${part("À faire", cols.todo, " ")}\n${part("En cours", cols.doing, " ")}\n${part("Fini", cols.done, "x")}`;
 }
 
-async function ensureClaudeKnowsRoadmap() {
+const CLAUDE_MD_SECTIONS = [
+  {
+    key: "ROADMAP.md",
+    text: "## Roadmap et notes\n- `NOTES.md` : concept, style, langue, monnaie… Lis-le avant de créer quoi que ce soit.\n- `ROADMAP.md` : tâches en 3 sections (`## À faire`, `## En cours`, `## Fini`) au format `- [ ] tâche`. Déplace une tâche dans « En cours » quand tu la commences, dans « Fini » (cochée `- [x]`) quand tu la termines, et ajoute les nouvelles tâches dans « À faire ».\n",
+  },
+  {
+    key: "MCP Figma",
+    text: "## Figma (MCP Figma)\n- Sert à dessiner les éléments d'interface (boutons, cadres, icônes, barres) avec un rendu soigné, puis à les exporter en PNG.\n- Crée un fichier Figma par jeu (nom : `<Jeu> UI`) et un frame par écran ; chaque élément réutilisable est un frame séparé au fond transparent, dessiné en 2x.\n- Exporte chaque élément en PNG transparent dans `assets/ui/<écran>/`, uploade-les avec `upload_image` du MCP Roblox Studio, puis construis l'UI avec ImageLabel/ImageButton (ScaleType Slice pour les cadres étirables).\n- Si on te donne un lien Figma, lis ce design avec le MCP Figma et reproduis-le fidèlement dans Roblox.\n- Donne-moi toujours le lien du fichier Figma créé.\n",
+  },
+];
+async function ensureClaudeMd() {
+  if (!state.game) return;
   const r = await api.fs.read(state.game.path, "CLAUDE.md");
-  if (r.ok && r.exists && !r.text.includes("ROADMAP.md")) {
-    await api.fs.write(
-      state.game.path,
-      "CLAUDE.md",
-      r.text.trimEnd() +
-        "\n\n## Roadmap et notes\n- `NOTES.md` : concept, style, langue, monnaie… Lis-le avant de créer quoi que ce soit.\n- `ROADMAP.md` : tâches en 3 sections (`## À faire`, `## En cours`, `## Fini`) au format `- [ ] tâche`. Déplace une tâche dans « En cours » quand tu la commences, dans « Fini » (cochée `- [x]`) quand tu la termines, et ajoute les nouvelles tâches dans « À faire ».\n"
-    );
-  }
+  if (!r.ok || !r.exists) return;
+  const missing = CLAUDE_MD_SECTIONS.filter((sec) => !r.text.includes(sec.key));
+  if (!missing.length) return;
+  await api.fs.write(state.game.path, "CLAUDE.md", r.text.trimEnd() + "\n\n" + missing.map((sec) => sec.text).join("\n"));
 }
+const ensureClaudeKnowsRoadmap = ensureClaudeMd;
 
 async function loadRoadmap() {
   const body = $("roadmapBody");

@@ -1,7 +1,7 @@
 {
   "name": "roblox-dev-panel",
   "productName": "Roblox Dev Panel",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Poste de pilotage pour créer des jeux Roblox avec Claude Code, Roblox Studio, Blender et Nano Banana 3",
   "main": "src/main.js",
   "scripts": {

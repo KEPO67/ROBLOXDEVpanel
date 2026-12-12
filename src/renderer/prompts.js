@@ -14,20 +14,52 @@ window.CREATORS = [
     icon: "layout",
     label: "UI",
     color: "#5b8cff",
-    tool: "Nano Banana 3 → Studio",
+    tool: "Figma ou Nano Banana → Studio",
+    usesNano: (v) => (v.gfx || "").startsWith("Nano"),
     fields: [
       { id: "name", label: "Nom de l'interface", type: "text", placeholder: "ShopFrame, MainHUD, PetInventory…" },
       { id: "desc", label: "Qu'est-ce qu'elle doit contenir ?", type: "textarea", placeholder: "Une boutique avec 6 cases d'œufs, un prix en Eau sous chaque case, un bouton Close…" },
+      { id: "gfx", label: "Images faites avec", type: "select", options: ["Figma (gratuit)", "Nano Banana 3 (payant)", "Roblox seulement (sans images)"] },
       { id: "style", label: "Style", type: "select", options: ["Cartoon Roblox (contours épais, couleurs vives)", "Simulateur coloré", "Minimaliste propre", "Néon / futuriste", "Pixel art"] },
       { id: "lang", label: "Langue des textes", type: "select", options: ["Anglais", "Français"] },
     ],
-    build: (v, game) =>
-      [
-        `Crée l'interface « ${v.name || "NewUI"} » dans Roblox Studio pour le jeu ${game.name}.`,
+    build: (v, game) => {
+      const name = v.name || "NewUI";
+      const gfx = v.gfx || "Figma (gratuit)";
+      let images;
+      if (gfx.startsWith("Figma")) {
+        images = `2) Dessine les éléments avec le MCP Figma (voir CLAUDE.md) : dans le fichier Figma du jeu, crée un frame « ${name} » avec la maquette complète, puis un frame séparé au fond transparent pour chaque élément (fond, boutons, icônes, cadres), en 2x. Soigne le rendu : contours, ombres, dégradés, reflets. Exporte chaque élément en PNG transparent dans assets/ui/${name}/, puis uploade-les avec upload_image du MCP Roblox Studio et utilise les asset ids obtenus. Donne-moi le lien du fichier Figma.`;
+      } else if (gfx.startsWith("Nano")) {
+        images = `2) ${NANO} Range les fichiers dans assets/ui/${name}/.`;
+      } else {
+        images = "2) N'utilise aucune image : construis tout avec les objets Roblox (Frame, UICorner, UIStroke, UIGradient, ombres en Frame décalées, polices FredokaOne ou GothamBold), avec un rendu aussi soigné que possible.";
+      }
+      return [
+        `Crée l'interface « ${name} » dans Roblox Studio pour le jeu ${game.name}.`,
         `Contenu : ${v.desc || "(à proposer)"}.`,
         `Style visuel : ${v.style}. Textes du jeu en ${v.lang.toLowerCase()}.`,
-        `Étapes : 1) Liste les éléments graphiques nécessaires (fonds, boutons, icônes, cadres). 2) ${NANO} Range les fichiers dans assets/ui/${v.name || "NewUI"}/. 3) Construis la ScreenGui dans StarterGui avec ImageLabel/ImageButton (tailles en Scale, UIAspectRatioConstraint, compatible PC et mobile, ScaleType Slice si un cadre doit s'étirer). 4) Ajoute un LocalScript pour ouvrir/fermer et animer (TweenService) les boutons.`,
+        `Étapes : 1) Lis NOTES.md et liste les éléments graphiques nécessaires. ${images} 3) Construis la ScreenGui dans StarterGui (tailles en Scale, UIAspectRatioConstraint, compatible PC et mobile, ScaleType Slice si un cadre doit s'étirer). 4) Ajoute un LocalScript pour ouvrir/fermer et animer (TweenService) les boutons.`,
         CHECK_END,
+      ].join("\n");
+    },
+  },
+  {
+    id: "fromfigma",
+    icon: "pen",
+    label: "Depuis Figma",
+    color: "#e5534b",
+    tool: "Figma → Studio",
+    fields: [
+      { id: "link", label: "Lien du design Figma", type: "text", placeholder: "https://www.figma.com/design/…?node-id=…" },
+      { id: "name", label: "Nom de l'interface dans Roblox", type: "text", placeholder: "MainMenu" },
+      { id: "notes", label: "Précisions (facultatif)", type: "textarea", placeholder: "Le bouton Play doit lancer la partie, la boutique s'ouvre avec le bouton Shop…" },
+    ],
+    build: (v, game) =>
+      [
+        `Reproduis ce design Figma dans Roblox Studio pour le jeu ${game.name} : ${v.link || "(colle le lien)"}.`,
+        `Nom de la ScreenGui : ${v.name || "FigmaUI"}. ${v.notes ? "Précisions : " + v.notes : ""}`,
+        `Étapes : 1) Lis le design avec le MCP Figma (structure, tailles, couleurs, textes) et fais une capture pour le voir. 2) Exporte en PNG transparents les éléments qui ne peuvent pas être refaits proprement avec des objets Roblox (illustrations, icônes, fonds travaillés) dans assets/ui/${v.name || "FigmaUI"}/, puis uploade-les avec upload_image du MCP Roblox Studio. 3) Construis la ScreenGui avec les mêmes proportions (tailles en Scale, UIAspectRatioConstraint, PC et mobile). 4) Branche les boutons avec un LocalScript (animations TweenService).`,
+        "Compare ensuite une capture de Studio avec le design Figma, corrige les différences, puis résume en 3 lignes.",
       ].join("\n"),
   },
   {
