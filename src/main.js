@@ -1,5 +1,5 @@
 // Roblox Dev Panel — processus principal (Electron)
-const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, clipboard } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -502,7 +502,16 @@ async function mcpStatus(cwd) {
     if (/needs auth|authenticat/i.test(line)) return "auth";
     return /✓|✔|connected/i.test(line) && !/✗|failed|not connected/i.test(line) ? "connecté" : "erreur";
   };
-  return { claude: true, roblox: state(/roblox/i), blender: state(/blender/i), figma: state(/^\s*figma\b/i), raw: r.out };
+  // Plusieurs MCP Figma possibles (« claude.ai Figma », « figma »…) : on garde le meilleur état
+  const best = (re) => {
+    const states = lines.filter((l) => re.test(l)).map((l) => {
+      if (/needs auth|authenticat/i.test(l)) return "auth";
+      return /✓|✔|connected/i.test(l) && !/✗|failed|not connected/i.test(l) ? "connecté" : "erreur";
+    });
+    for (const st of ["connecté", "auth", "erreur"]) if (states.includes(st)) return st;
+    return "absent";
+  };
+  return { claude: true, roblox: best(/roblox/i), blender: best(/blender/i), figma: best(/figma/i), raw: r.out };
 }
 
 async function addMcp(which) {
@@ -701,6 +710,36 @@ app.whenReady().then(() => {
     stopAllTerminals();
     stopRojo();
     setImmediate(() => updater.quitAndInstall(false, true));
+  });
+
+  // ---------------- Captures d'écran pour Claude ----------------
+  function saveClipboardImage(root) {
+    const img = clipboard.readImage();
+    if (img.isEmpty()) return null;
+    const dir = path.join(root && exists(root) ? root : app.getPath("userData"), ".devpanel", "captures");
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    const file = path.join(dir, `capture-${stamp}.png`);
+    fs.writeFileSync(file, img.toPNG());
+    return file;
+  }
+  ipcMain.handle("clip:image", (_e, root) => saveClipboardImage(root));
+  ipcMain.handle("clip:snip", async (_e, root) => {
+    // Ouvre l'outil Capture de Windows, puis attend qu'une nouvelle image arrive dans le presse-papiers
+    const before = clipboard.readImage();
+    const sig = (im) => (im.isEmpty() ? "" : im.getSize().width + "x" + im.getSize().height + ":" + im.toBitmap().length);
+    const start = sig(before);
+    if (IS_WIN) await shell.openExternal("ms-screenclip:");
+    const deadline = Date.now() + 90000;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 400));
+      const now = clipboard.readImage();
+      if (!now.isEmpty() && sig(now) !== start) {
+        if (win && !win.isDestroyed()) win.focus();
+        return saveClipboardImage(root);
+      }
+    }
+    return null;
   });
 
   require("./features").register(ipcMain, { app, run, send, exists, shell, dialog, IS_WIN, getWin: () => win });

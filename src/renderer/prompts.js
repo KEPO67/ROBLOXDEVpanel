@@ -67,20 +67,29 @@ window.CREATORS = [
     icon: "sparkles",
     label: "VFX",
     color: "#f0883e",
-    tool: "Nano Banana 3 → Studio",
+    tool: "Figma, Nano Banana ou Roblox → Studio",
+    usesNano: (v) => (v.gfx || "").startsWith("Nano"),
     fields: [
       { id: "desc", label: "Quel effet ?", type: "textarea", placeholder: "Explosion d'eau quand un œuf éclot, aura dorée autour des pets légendaires…" },
+      { id: "gfx", label: "Textures faites avec", type: "select", options: ["Textures Roblox (gratuit)", "Figma (gratuit)", "Nano Banana 3 (payant)"] },
       { id: "kind", label: "Type", type: "select", options: ["Particules (ParticleEmitter)", "Traînée (Trail)", "Rayon (Beam)", "Impact / explosion", "Aura en boucle"] },
       { id: "colors", label: "Couleurs", type: "text", placeholder: "bleu clair et blanc" },
       { id: "trigger", label: "Quand l'effet se joue", type: "select", options: ["Appelé par un script (fonction Play)", "En boucle", "Au toucher d'une pièce"] },
     ],
-    build: (v, game) =>
-      [
+    build: (v, game) => {
+      const gfx = v.gfx || "Textures Roblox (gratuit)";
+      const shape = "formes blanches ou en niveaux de gris sur fond transparent, centrées, bords doux, pour pouvoir les teinter avec Color";
+      let tex;
+      if (gfx.startsWith("Figma")) tex = `Crée les textures de particules (${shape}) : dessine-les avec le MCP Figma (voir CLAUDE.md) dans le fichier Figma du jeu, un frame carré par texture au fond transparent, puis exporte chacune en PNG transparent dans assets/vfx/ et uploade-les avec upload_image du MCP Roblox Studio.`;
+      else if (gfx.startsWith("Nano")) tex = `Génère les textures de particules (${shape}) : ${NANO} Range-les dans assets/vfx/.`;
+      else tex = "N'utilise pas d'images générées : prends des textures de particules gratuites déjà disponibles sur Roblox (Creator Store / Toolbox, via le MCP Roblox Studio) ou les textures par défaut des ParticleEmitter, et joue sur Color, Size, Transparency, LightEmission et Rotation pour le rendu.";
+      return [
         `Crée un effet visuel pour le jeu ${game.name} : ${v.desc || "(à proposer)"}.`,
         `Type : ${v.kind}. Couleurs : ${v.colors || "au choix, cohérentes avec le jeu"}. Déclenchement : ${v.trigger}.`,
-        `Étapes : 1) Génère les textures de particules (formes blanches ou en niveaux de gris sur fond transparent, centrées, bords doux, pour pouvoir les teinter avec Color) : ${NANO} Range-les dans assets/vfx/. 2) Construis l'effet dans ReplicatedStorage.VFX (ParticleEmitter/Trail/Beam, Attachments, LightEmission, ZOffset, courbes de Size et Transparency soignées). 3) Crée un ModuleScript ReplicatedStorage.Shared.VFX avec une fonction play(nom, cframeOuPart) qui clone, Emit et nettoie l'effet. 4) Montre un exemple d'appel.`,
+        `Étapes : 1) ${tex} 2) Construis l'effet dans ReplicatedStorage.VFX (ParticleEmitter/Trail/Beam, Attachments, LightEmission, ZOffset, courbes de Size et Transparency soignées). 3) Crée un ModuleScript ReplicatedStorage.Shared.VFX avec une fonction play(nom, cframeOuPart) qui clone, Emit et nettoie l'effet. 4) Montre un exemple d'appel.`,
         CHECK_END,
-      ].join("\n"),
+      ].join("\n");
+    },
   },
   {
     id: "animation",
@@ -107,18 +116,26 @@ window.CREATORS = [
     label: "Modèle 3D",
     color: "#3fb950",
     tool: "Blender → Studio",
+    usesNano: (v) => (v.gfx || "").startsWith("Nano"),
     fields: [
       { id: "desc", label: "Quel modèle ?", type: "textarea", placeholder: "Un bébé dragon kawaii, une station de muscu, un œuf tacheté…" },
       { id: "style", label: "Style", type: "select", options: ["Low-poly cartoon (style Roblox)", "Kawaii arrondi", "Stylisé détaillé", "Briques / blocs"] },
+      { id: "gfx", label: "Couleurs et textures", type: "select", options: ["Couleurs simples dans Blender (gratuit)", "Texture dessinée avec Figma (gratuit)", "Texture Nano Banana 3 (payant)"] },
       { id: "size", label: "Taille dans le jeu", type: "select", options: ["Petit objet (~2 studs)", "Personnage / pet (~4 studs)", "Gros objet (~10 studs)", "Bâtiment (~30 studs)"] },
       { id: "rig", label: "Préparer pour l'animation ?", type: "select", options: ["Non", "Oui (ajoute une armature)"] },
     ],
-    build: (v, game) =>
-      [
+    build: (v, game) => {
+      const gfx = v.gfx || "";
+      let tex;
+      if (gfx.includes("Figma")) tex = "Pour les détails peints (yeux, taches, motifs), dessine une texture plate avec le MCP Figma (voir CLAUDE.md), exporte-la en PNG dans assets/models/ et applique-la sur le modèle dans Blender (UV simples).";
+      else if (gfx.includes("Nano")) tex = "Génère la texture avec `nanobanana` (voir CLAUDE.md), enregistre-la dans assets/models/ et applique-la sur le modèle dans Blender (UV simples).";
+      else tex = "Utilise uniquement des matériaux de couleurs unies dans Blender (pas d'image), bien choisis et contrastés.";
+      return [
         `Crée un modèle 3D pour le jeu ${game.name} : ${v.desc || "(à proposer)"}. Style : ${v.style}. Taille : ${v.size}. Armature : ${v.rig}.`,
-        `Étapes avec le MCP Blender : 1) Modélise dans Blender (formes propres, moins de 10 000 triangles, origine à la base, faces orientées correctement). 2) Couleurs par matériaux simples ou une texture ; si une texture est utile, génère-la avec \`nanobanana\` (voir CLAUDE.md). 3) Fais un rendu ou une capture de la vue Blender pour vérifier l'apparence. 4) Exporte en FBX dans assets/models/. 5) Importe-le dans Studio via le MCP Roblox Studio si c'est possible ; sinon dis-moi exactement comment l'importer avec l'outil Import 3D, puis place-le, mets PrimaryPart, Anchored et CollisionFidelity adaptés.`,
+        `Étapes avec le MCP Blender : 1) Modélise dans Blender (formes propres, moins de 10 000 triangles, origine à la base, faces orientées correctement). 2) ${tex} 3) Fais un rendu ou une capture de la vue Blender pour vérifier l'apparence. 4) Exporte en FBX dans assets/models/. 5) Importe-le dans Studio via le MCP Roblox Studio si c'est possible ; sinon dis-moi exactement comment l'importer avec l'outil Import 3D, puis place-le, mets PrimaryPart, Anchored et CollisionFidelity adaptés.`,
         CHECK_END,
-      ].join("\n"),
+      ].join("\n");
+    },
   },
   {
     id: "system",
@@ -182,16 +199,24 @@ window.CREATORS = [
     icon: "image",
     label: "Miniature",
     color: "#d6a12a",
-    tool: "Nano Banana 3",
+    tool: "Figma ou Nano Banana",
+    usesNano: (v) => (v.gfx || "").startsWith("Nano"),
     fields: [
       { id: "what", label: "Quoi ?", type: "select", options: ["Miniature du jeu (16:9)", "Icône du jeu (1:1)", "Les deux"] },
+      { id: "gfx", label: "Faite avec", type: "select", options: ["Figma + captures du jeu (gratuit)", "Nano Banana 3 (payant)"] },
       { id: "desc", label: "Ce qu'on doit voir", type: "textarea", placeholder: "Un bébé dragon qui sort d'un œuf doré, des pièces qui volent, le titre en gros…" },
     ],
-    build: (v, game) =>
-      [
+    build: (v, game) => {
+      const figma = (v.gfx || "").startsWith("Figma");
+      const how = figma
+        ? "Prends 2 ou 3 belles captures du jeu dans Studio avec le MCP Roblox Studio (caméra bien placée, joli angle, interface masquée) et enregistre-les dans assets/marketing/. Puis, avec le MCP Figma (voir CLAUDE.md), compose la miniature en 1920×1080 et l'icône en 512×512 : capture en fond, sujet principal mis en avant, titre très lisible avec contour épais, couleurs vives, effets (lueur, flèches, chiffres) façon jeux Roblox populaires. Exporte en PNG dans assets/marketing/ et donne-moi le lien du fichier Figma."
+        : 'Utilise `nanobanana` (voir CLAUDE.md) : miniature en `--ratio 16:9 --size 2K`, icône en `--ratio 1:1 --size 1K`, style Roblox très lisible en petit, couleurs vives, sujet principal centré, peu de texte. Enregistre dans assets/marketing/.';
+      return [
         `Crée ${v.what.toLowerCase()} pour le jeu ${game.name} : ${v.desc || "(à proposer d'après NOTES.md)"}.`,
-        'Utilise `nanobanana` (voir CLAUDE.md) : miniature en `--ratio 16:9 --size 2K`, icône en `--ratio 1:1 --size 1K`, style Roblox très lisible en petit, couleurs vives, sujet principal centré, peu de texte. Enregistre dans assets/marketing/. Propose 2 variantes de chacune. Ne publie rien sur Roblox : dis-moi juste où sont les fichiers pour que je les mette sur la page du jeu.',
-      ].join("\n"),
+        how,
+        "Propose 2 variantes de chacune. Ne publie rien sur Roblox : dis-moi juste où sont les fichiers pour que je les mette sur la page du jeu.",
+      ].join("\n");
+    },
   },
   {
     id: "translate",

@@ -358,3 +358,5 @@ body.light .log { color: #2d3340; }
 .title-actions { display: flex; gap: 2px; }
 .assist .an, .assist .ad { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .assist > span:nth-child(2) { min-width: 0; flex: 1; }
+
+.terms.dropping::after { content: "Dépose ici pour l'envoyer à Claude"; position: absolute; inset: 10px; border: 2px dashed var(--accent); border-radius: 10px; background: var(--accent-soft); display: grid; place-items: center; color: var(--text); font-weight: 600; pointer-events: none; z-index: 5; }

@@ -1,5 +1,5 @@
 // Pont sécurisé entre l'interface et le processus principal
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const invoke = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
 const listen = (ch) => (cb) => {
@@ -69,6 +69,17 @@ contextBridge.exposeInMainWorld("api", {
     setFavorites: (f) => invoke("favorites:set", f),
   },
   win: { mini: (on) => invoke("window:mini", on), theme: (t) => invoke("window:theme", t) },
+  clip: {
+    image: (root) => invoke("clip:image", root),
+    snip: (root) => invoke("clip:snip", root),
+  },
+  filePath: (file) => {
+    try {
+      return webUtils.getPathForFile(file);
+    } catch {
+      return "";
+    }
+  },
   update: {
     check: () => invoke("update:check"),
     install: () => invoke("update:install"),

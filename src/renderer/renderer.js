@@ -139,7 +139,7 @@ function createTab() {
       return false;
     }
     if (e.ctrlKey && e.key.toLowerCase() === "v") {
-      navigator.clipboard.readText().then((t) => sendToClaude(t, false));
+      pasteIntoClaude();
       return false;
     }
     if (e.ctrlKey && ["t", "w", ","].includes(e.key.toLowerCase())) return false; // raccourcis de l'app
@@ -314,6 +314,52 @@ function sendToClaude(text, submit = true, label, tab) {
   }
   return true;
 }
+
+// ------------------------------------------------------------------
+// Images et fichiers pour Claude (Ctrl+V, glisser-déposer, bouton 📷)
+// ------------------------------------------------------------------
+function quotePath(p) {
+  return /\s/.test(p) ? `"${p}"` : p;
+}
+function insertPaths(paths, hint) {
+  if (!paths.length) return;
+  const t = state.active;
+  if (!t || !t.running) return toast("Aucune conversation active : clique sur + ou ⟳.", "bad");
+  sendToClaude(paths.map(quotePath).join(" ") + " ", false);
+  if (hint) toast(hint, "good");
+}
+async function pasteIntoClaude() {
+  const img = await api.clip.image(state.game ? state.game.path : "");
+  if (img) return insertPaths([img], "Capture ajoutée : écris ta question puis Entrée.");
+  const text = await navigator.clipboard.readText();
+  if (text) sendToClaude(text, false);
+}
+$("snipBtn").addEventListener("click", async () => {
+  if (!needGame()) return;
+  if (!state.active || !state.active.running) return toast("Aucune conversation active : clique sur + ou ⟳.", "bad");
+  toast("Sélectionne la zone de l'écran à capturer…");
+  const p = await api.clip.snip(state.game.path);
+  if (p) insertPaths([p], "Capture ajoutée : écris ta question puis Entrée.");
+  else toast("Aucune capture reçue.", "bad");
+});
+// Glisser-déposer des fichiers (images, scripts…) sur la console
+(() => {
+  const zone = $("terms");
+  zone.addEventListener("dragover", (e) => {
+    if (![...(e.dataTransfer?.types || [])].includes("Files")) return;
+    e.preventDefault();
+    zone.classList.add("dropping");
+  });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dropping"));
+  zone.addEventListener("drop", (e) => {
+    zone.classList.remove("dropping");
+    const files = [...(e.dataTransfer?.files || [])];
+    if (!files.length) return;
+    e.preventDefault();
+    const paths = files.map((f) => api.filePath(f)).filter(Boolean);
+    insertPaths(paths, paths.length > 1 ? `${paths.length} fichiers ajoutés.` : "Fichier ajouté : écris ta question puis Entrée.");
+  });
+})();
 
 function updateEmpty() {
   const noGame = !state.game;
